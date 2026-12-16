@@ -24,6 +24,7 @@ import csv
 import os
 import subprocess
 import sys
+import threading
 from time import sleep
 from urllib.parse import parse_qsl, urlparse, urlunparse
 
@@ -199,11 +200,34 @@ def scrape_reel_urls(channel, url):
     print("window so you can see ALL reels. When the page is ready, come back here.")
     input("Press Enter to start scrolling and collecting reels... ")
 
-    # Scroll to the bottom repeatedly to lazy-load every reel.
+    print("Scrolling to load every reel. Feel free to scroll the page yourself too -")
+    print("whenever you've seen everything you want, send the stop signal (the GUI's")
+    print("\"Scanning Complete\" button, or press Enter again here) to download now.")
+
+    # A second Enter (or the GUI's "Scanning Complete" button, which writes a
+    # newline down the same pipe) ends scrolling early instead of waiting for
+    # the automatic bottom-of-page detection below. Reading stdin in a thread
+    # works the same on Windows and Unix, unlike select().
+    stop_scanning = threading.Event()
+
+    def _wait_for_stop_signal():
+        try:
+            sys.stdin.readline()
+        except Exception:
+            pass
+        stop_scanning.set()
+
+    threading.Thread(target=_wait_for_stop_signal, daemon=True).start()
+
+    # Scroll to the bottom repeatedly to lazy-load every reel, unless the user
+    # signals they're done sooner.
     scroll_steps = 100
     scroll_interval = 4
     prev_scroll_position = -1
     for _ in range(scroll_steps):
+        if stop_scanning.is_set():
+            print("Stopping scan now - downloading what's been found so far.")
+            break
         driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
         sleep(scroll_interval)
         curr_scroll_position = driver.execute_script("return window.pageYOffset;")

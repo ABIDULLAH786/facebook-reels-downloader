@@ -38,7 +38,12 @@ Don't want to touch a terminal? There's a point-and-click version.
    Facebook page or reels URL, and click **Download Reels**.
 5. A Chrome window will open on the page. Log in to Facebook there, then come
    back to the app window and click **"I've logged in - Continue"**.
-6. Watch the log at the bottom until it says **Done**, then click
+6. It starts scrolling the page to load reels. You can scroll the Chrome
+   window yourself too - whenever you've seen everything you want, click
+   **"Scanning Complete - Download Now"** to stop collecting and start
+   downloading right away (or just leave it - it stops on its own once it
+   hits the bottom of the page).
+7. Watch the log at the bottom until it says **Done**, then click
    **Open Output Folder** to see your videos.
 
 The same window also has a second tab, **"Re-download from a saved list"**,

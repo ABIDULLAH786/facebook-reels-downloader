@@ -21,7 +21,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REELS_SCRIPT = os.path.join(HERE, "reels.py")
 
 # Printed by reels.py right before it waits for the user to press Enter.
-LOGIN_PROMPT_MARKER = "Press Enter to start scrolling"
+# (Not the input() prompt text itself - that has no trailing newline, so a
+# line-based reader can never see it arrive.)
+LOGIN_PROMPT_MARKER = "When the page is ready, come back here"
+# Printed right after the login pause ends and scrolling/collecting begins.
+SCANNING_STARTED_MARKER = "Scrolling to load every reel"
+# Printed when scanning stops, either on its own or because the user said so.
+SCANNING_DONE_MARKERS = (
+    "Reached the bottom of the page",
+    "Stopping scan now",
+)
 
 
 class ReelsGUI:
@@ -111,6 +120,14 @@ class ReelsGUI:
         )
         self.continue_button.pack(side="left")
 
+        self.scanning_done_button = ttk.Button(
+            controls,
+            text="Scanning Complete - Download Now",
+            command=self._send_scanning_done,
+            state="disabled",
+        )
+        self.scanning_done_button.pack(side="left", padx=(8, 0))
+
         self.cancel_button = ttk.Button(controls, text="Cancel", command=self._cancel, state="disabled")
         self.cancel_button.pack(side="left", padx=(8, 0))
 
@@ -156,6 +173,7 @@ class ReelsGUI:
         self.cancel_button.configure(state="normal" if running else "disabled")
         if not running:
             self.continue_button.configure(state="disabled")
+            self.scanning_done_button.configure(state="disabled")
 
     # -------------------------------------------------------- start/stop --
 
@@ -196,7 +214,11 @@ class ReelsGUI:
         self.status_var.set("Starting Chrome - a browser window will open shortly...")
         self._set_running_state(True)
 
-        cmd = [sys.executable, REELS_SCRIPT] + args
+        # -u: unbuffered stdout/stderr. Without it, Python fully buffers output
+        # when it isn't connected to a real terminal (exactly our case here),
+        # so the log would only show up in unpredictable chunks instead of
+        # live, and quick status changes could be missed entirely.
+        cmd = [sys.executable, "-u", REELS_SCRIPT] + args
         self.process = subprocess.Popen(
             cmd,
             cwd=HERE,
@@ -219,6 +241,10 @@ class ReelsGUI:
                 self.log_queue.put(("line", line))
                 if LOGIN_PROMPT_MARKER in line:
                     self.log_queue.put(("await_login", None))
+                elif SCANNING_STARTED_MARKER in line:
+                    self.log_queue.put(("scanning_started", None))
+                elif any(marker in line for marker in SCANNING_DONE_MARKERS):
+                    self.log_queue.put(("scanning_done", None))
             proc.stdout.close()
             returncode = proc.wait()
         except Exception as exc:  # the worker thread must never crash silently
@@ -239,6 +265,17 @@ class ReelsGUI:
                         "Log in to Facebook in the Chrome window that opened, then click "
                         "\"I've logged in - Continue\" below."
                     )
+                elif kind == "scanning_started":
+                    self.continue_button.configure(state="disabled")
+                    self.scanning_done_button.configure(state="normal")
+                    self.status_var.set(
+                        "Scrolling and collecting reels. Scroll the Chrome window yourself if "
+                        "you like, then click \"Scanning Complete - Download Now\" whenever "
+                        "you're ready (or just wait - it'll stop on its own at the bottom)."
+                    )
+                elif kind == "scanning_done":
+                    self.scanning_done_button.configure(state="disabled")
+                    self.status_var.set("Scanning done - downloading now. This can take a while...")
                 elif kind == "done":
                     self._on_process_done(payload)
         except queue.Empty:
@@ -255,15 +292,23 @@ class ReelsGUI:
             self.status_var.set("Stopped with an error - see the log above for details.")
 
     def _send_continue(self):
+        self._send_stdin_line()
+        self.continue_button.configure(state="disabled")
+        self.waiting_for_login = False
+        self.status_var.set("Starting to scroll and collect reels...")
+
+    def _send_scanning_done(self):
+        self._send_stdin_line()
+        self.scanning_done_button.configure(state="disabled")
+        self.status_var.set("Stopping scan - downloading what's been found so far...")
+
+    def _send_stdin_line(self):
         if self.process is not None and self.process.stdin is not None:
             try:
                 self.process.stdin.write("\n")
                 self.process.stdin.flush()
             except OSError:
                 pass
-        self.continue_button.configure(state="disabled")
-        self.waiting_for_login = False
-        self.status_var.set("Scrolling and collecting reels, then downloading. This can take a while...")
 
     def _cancel(self):
         if self.process is not None:
