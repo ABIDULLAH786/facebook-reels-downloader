@@ -10,23 +10,12 @@ All the videos will be in MPEG-4 Part 14 (MP4 😉) format.
 
 ![fb_v](demo.gif)
 
-## Clone & Configure
-```
-# clone the repo
-$ git clone https://github.com/ABIDULLAH786/facebook-reels-downloader.git
-
-# change the working directory to facebook-reels-downloader
-$ cd facebook-reels-downloader
-
-# install the requirements (use the SAME python you will run the script with)
-$ python -m pip install -r requirements.txt
-```
-> Chromedriver is downloaded automatically by Selenium Manager (selenium >= 4.6),
-> so you do **not** need to install chromedriver manually.
-
 ## No command line? Use the app window
 
-Don't want to touch a terminal? There's a point-and-click version.
+Don't want to touch a terminal? There's a point-and-click desktop app that
+wraps the same tool in simple buttons - no Python knowledge needed. It works
+on **Windows, macOS, and Linux** (it's a standard Tkinter app, included as
+`gui.py`, with a launcher for each OS).
 
 1. Download or clone this repo.
 2. **Windows:** double-click `run_gui.bat`. **Mac/Linux:** double-click
@@ -48,7 +37,23 @@ Don't want to touch a terminal? There's a point-and-click version.
 
 The same window also has a second tab, **"Re-download from a saved list"**,
 for re-downloading from a `.csv` file a previous run already saved (skips
-re-scanning Facebook).
+re-scanning Facebook). Below the log there's a second row with **Cancel**
+(stops everything and closes Chrome cleanly) and **Copy Log** (copies the
+full log to your clipboard so you can paste it when asking for help).
+
+## Clone & Configure
+```
+# clone the repo
+$ git clone https://github.com/ABIDULLAH786/facebook-reels-downloader.git
+
+# change the working directory to facebook-reels-downloader
+$ cd facebook-reels-downloader
+
+# install the requirements (use the SAME python you will run the script with)
+$ python -m pip install -r requirements.txt
+```
+> Chromedriver is downloaded automatically by Selenium Manager (selenium >= 4.6),
+> so you do **not** need to install chromedriver manually.
 
 ## Usage (command line)
 ```
