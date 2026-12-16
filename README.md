@@ -18,9 +18,14 @@ on **Windows, macOS, and Linux** (it's a standard Tkinter app, included as
 `gui.py`, with a launcher for each OS).
 
 1. Download or clone this repo.
-2. **Windows:** double-click `run_gui.bat`. **Mac/Linux:** double-click
-   `run_gui.sh` (or run `./run_gui.sh` in a terminal once if your system
-   won't let you double-click a `.sh` file).
+2. **Windows:** double-click `run_gui.bat`.
+   **macOS:** double-click `run_gui.sh` (or run `./run_gui.sh` in a terminal
+   once if your system won't let you double-click a `.sh` file).
+   **Linux:** double-clicking a `.sh` file usually doesn't just run it the
+   way a `.bat` does on Windows, so run `./create_desktop_shortcut.sh` once
+   (double-click it and choose "Run"/"Execute", or run it from a terminal) -
+   it adds a real "Facebook Reels Downloader" icon to your Desktop and
+   applications menu that you can then just double-click from now on.
 3. The first run sets everything up automatically (this can take a minute);
    after that, a window opens right away.
 4. Type a name for the channel (just a label for your files), paste the
