@@ -110,11 +110,11 @@ class ReelsGUI:
         csv_tab.columnconfigure(0, weight=1)
 
         # --- Shared controls below the tabs ------------------------------
-        controls = ttk.Frame(self.root)
-        controls.pack(fill="x", padx=10, pady=(10, 0))
+        controls_row1 = ttk.Frame(self.root)
+        controls_row1.pack(fill="x", padx=10, pady=(10, 0))
 
         self.continue_button = ttk.Button(
-            controls,
+            controls_row1,
             text="I've logged in in Chrome - Continue",
             command=self._send_continue,
             state="disabled",
@@ -122,23 +122,26 @@ class ReelsGUI:
         self.continue_button.pack(side="left")
 
         self.scanning_done_button = ttk.Button(
-            controls,
+            controls_row1,
             text="Scanning Complete - Download Now",
             command=self._send_scanning_done,
             state="disabled",
         )
         self.scanning_done_button.pack(side="left", padx=(8, 0))
 
-        self.cancel_button = ttk.Button(controls, text="Cancel", command=self._cancel, state="disabled")
-        self.cancel_button.pack(side="left", padx=(8, 0))
-
         self.open_folder_button = ttk.Button(
-            controls, text="Open Output Folder", command=self._open_output_folder, state="disabled"
+            controls_row1, text="Open Output Folder", command=self._open_output_folder, state="disabled"
         )
         self.open_folder_button.pack(side="right")
 
-        self.copy_log_button = ttk.Button(controls, text="Copy Log", command=self._copy_log)
-        self.copy_log_button.pack(side="right", padx=(0, 8))
+        controls_row2 = ttk.Frame(self.root)
+        controls_row2.pack(fill="x", padx=10, pady=(8, 0))
+
+        self.cancel_button = ttk.Button(controls_row2, text="Cancel", command=self._cancel, state="disabled")
+        self.cancel_button.pack(side="left")
+
+        self.copy_log_button = ttk.Button(controls_row2, text="Copy Log", command=self._copy_log)
+        self.copy_log_button.pack(side="left", padx=(8, 0))
 
         self.status_var = tk.StringVar(value="Idle.")
         ttk.Label(self.root, textvariable=self.status_var, anchor="w").pack(fill="x", padx=12, pady=(6, 0))
