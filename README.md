@@ -24,7 +24,28 @@ $ python -m pip install -r requirements.txt
 > Chromedriver is downloaded automatically by Selenium Manager (selenium >= 4.6),
 > so you do **not** need to install chromedriver manually.
 
-## Usage
+## No command line? Use the app window
+
+Don't want to touch a terminal? There's a point-and-click version.
+
+1. Download or clone this repo.
+2. **Windows:** double-click `run_gui.bat`. **Mac/Linux:** double-click
+   `run_gui.sh` (or run `./run_gui.sh` in a terminal once if your system
+   won't let you double-click a `.sh` file).
+3. The first run sets everything up automatically (this can take a minute);
+   after that, a window opens right away.
+4. Type a name for the channel (just a label for your files), paste the
+   Facebook page or reels URL, and click **Download Reels**.
+5. A Chrome window will open on the page. Log in to Facebook there, then come
+   back to the app window and click **"I've logged in - Continue"**.
+6. Watch the log at the bottom until it says **Done**, then click
+   **Open Output Folder** to see your videos.
+
+The same window also has a second tab, **"Re-download from a saved list"**,
+for re-downloading from a `.csv` file a previous run already saved (skips
+re-scanning Facebook).
+
+## Usage (command line)
 ```
 # 1) Collect reels from a channel and download them
 #    ALWAYS put the URL in quotes (Facebook URLs contain "&").
@@ -91,6 +112,10 @@ Reel URLs are saved to `output/<channel_name>.csv` and the videos to
 - **`... is not recognized as the name of a cmdlet`** — the `python reels.py <channel>`
   part is missing from the command; you ran the bare URL.
 - **`Not a Facebook URL`** — the argument order is `<channel_name>` first, then the URL.
+- **`ModuleNotFoundError: No module named 'tkinter'`** (GUI only, Linux) — your
+  Python wasn't installed with Tk support. Install it with your package
+  manager, e.g. `sudo apt install python3-tk` on Debian/Ubuntu, then run
+  `run_gui.sh` again.
 
 ## For your Attention
 If you are downloading copyrighted content you should respect author's rights and use the content either for personal purposes or for non-commercial needs with proper mention and authorisation from the author.
