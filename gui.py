@@ -11,6 +11,7 @@ stay in sync automatically.
 """
 import os
 import queue
+import signal
 import subprocess
 import sys
 import threading
@@ -136,6 +137,9 @@ class ReelsGUI:
         )
         self.open_folder_button.pack(side="right")
 
+        self.copy_log_button = ttk.Button(controls, text="Copy Log", command=self._copy_log)
+        self.copy_log_button.pack(side="right", padx=(0, 8))
+
         self.status_var = tk.StringVar(value="Idle.")
         ttk.Label(self.root, textvariable=self.status_var, anchor="w").pack(fill="x", padx=12, pady=(6, 0))
 
@@ -219,6 +223,15 @@ class ReelsGUI:
         # so the log would only show up in unpredictable chunks instead of
         # live, and quick status changes could be missed entirely.
         cmd = [sys.executable, "-u", REELS_SCRIPT] + args
+        # Put reels.py (and the Chrome/chromedriver it spawns) in their own
+        # process group/job, so Cancel or closing this window can kill the
+        # whole tree in one shot instead of leaving an orphaned Chrome behind
+        # that locks the profile for next time.
+        extra_kwargs = {}
+        if sys.platform.startswith("win"):
+            extra_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            extra_kwargs["start_new_session"] = True
         self.process = subprocess.Popen(
             cmd,
             cwd=HERE,
@@ -227,6 +240,7 @@ class ReelsGUI:
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            **extra_kwargs,
         )
         self.waiting_for_login = False
         thread = threading.Thread(target=self._read_process_output, daemon=True)
@@ -310,13 +324,41 @@ class ReelsGUI:
             except OSError:
                 pass
 
+    def _kill_process_tree(self):
+        """Kill reels.py and everything it spawned (chromedriver, Chrome and
+        its helper processes) - not just the one Python process. Without this,
+        Chrome is left running and locks the profile for the next attempt."""
+        proc = self.process
+        if proc is None:
+            return
+        try:
+            if sys.platform.startswith("win"):
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    capture_output=True,
+                )
+            else:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except (ProcessLookupError, OSError):
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            pass
+
     def _cancel(self):
         if self.process is not None:
-            self.process.terminate()
-            self._append_log("\n[Cancelled by user]\n")
+            self._kill_process_tree()
+            self._append_log("\n[Cancelled by user - Chrome closed too]\n")
             self.status_var.set("Cancelled.")
         self._set_running_state(False)
         self.process = None
+
+    def _copy_log(self):
+        content = self.log_text.get("1.0", "end-1c")
+        self.root.clipboard_clear()
+        self.root.clipboard_append(content)
+        self.status_var.set("Log copied to clipboard - paste it wherever you need it.")
 
     def _open_output_folder(self):
         channel = getattr(self, "current_channel", "") or ""
@@ -337,7 +379,7 @@ class ReelsGUI:
         if self.process is not None:
             if not messagebox.askyesno("Download running", "A download is still running. Quit anyway?"):
                 return
-            self.process.terminate()
+            self._kill_process_tree()
         self.root.destroy()
 
 

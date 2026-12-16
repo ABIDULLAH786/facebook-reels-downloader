@@ -182,67 +182,86 @@ def scrape_reel_urls(channel, url):
     profile_dir = os.path.abspath(os.path.join("output", ".chrome-profile"))
     options.add_argument(f"--user-data-dir={profile_dir}")
 
-    driver = webdriver.Chrome(options=options)
-    driver.maximize_window()
-    driver.get(url)
-    sleep(3)
-
-    # Close the login pop-up if it shows, so the page is usable. Don't crash if
-    # the button isn't there (Facebook changes this markup often).
     try:
-        driver.find_element(By.XPATH, "//div[@aria-label='Close']").click()
-    except Exception:
-        pass
+        driver = webdriver.Chrome(options=options)
+    except Exception as exc:
+        # Most common cause: an earlier Chrome for this tool is still running
+        # (crashed, force-quit, or the Cancel button killed the script but not
+        # the browser) and is still holding the profile's lock file.
+        print("\nCouldn't start Chrome - it's refusing to open a second window for")
+        print("this tool's profile. This usually means an earlier one is still")
+        print("running. Close any Chrome window whose toolbar says \"Chrome is")
+        print("being controlled by automated test software\", wait a few seconds,")
+        print("then try again.")
+        first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        print(f"\n(Technical detail: {first_line})")
+        return None
 
-    # Facebook hides most reels from logged-out users, which is why previously the
-    # script only saw the first page. Pause here for a manual login.
-    print("\nIf you are not logged in, log in to Facebook in the opened Chrome")
-    print("window so you can see ALL reels. When the page is ready, come back here.")
-    input("Press Enter to start scrolling and collecting reels... ")
+    try:
+        driver.maximize_window()
+        driver.get(url)
+        sleep(3)
 
-    print("Scrolling to load every reel. Feel free to scroll the page yourself too -")
-    print("whenever you've seen everything you want, send the stop signal (the GUI's")
-    print("\"Scanning Complete\" button, or press Enter again here) to download now.")
-
-    # A second Enter (or the GUI's "Scanning Complete" button, which writes a
-    # newline down the same pipe) ends scrolling early instead of waiting for
-    # the automatic bottom-of-page detection below. Reading stdin in a thread
-    # works the same on Windows and Unix, unlike select().
-    stop_scanning = threading.Event()
-
-    def _wait_for_stop_signal():
+        # Close the login pop-up if it shows, so the page is usable. Don't crash if
+        # the button isn't there (Facebook changes this markup often).
         try:
-            sys.stdin.readline()
+            driver.find_element(By.XPATH, "//div[@aria-label='Close']").click()
         except Exception:
             pass
-        stop_scanning.set()
 
-    threading.Thread(target=_wait_for_stop_signal, daemon=True).start()
+        # Facebook hides most reels from logged-out users, which is why previously the
+        # script only saw the first page. Pause here for a manual login.
+        print("\nIf you are not logged in, log in to Facebook in the opened Chrome")
+        print("window so you can see ALL reels. When the page is ready, come back here.")
+        input("Press Enter to start scrolling and collecting reels... ")
 
-    # Scroll to the bottom repeatedly to lazy-load every reel, unless the user
-    # signals they're done sooner.
-    scroll_steps = 100
-    scroll_interval = 4
-    prev_scroll_position = -1
-    for _ in range(scroll_steps):
-        if stop_scanning.is_set():
-            print("Stopping scan now - downloading what's been found so far.")
-            break
-        driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
-        sleep(scroll_interval)
-        curr_scroll_position = driver.execute_script("return window.pageYOffset;")
-        if curr_scroll_position == prev_scroll_position:
-            print("Reached the bottom of the page.")
-            break
-        prev_scroll_position = curr_scroll_position
+        print("Scrolling to load every reel. Feel free to scroll the page yourself too -")
+        print("whenever you've seen everything you want, send the stop signal (the GUI's")
+        print("\"Scanning Complete\" button, or press Enter again here) to download now.")
 
-    # Collect unique reel URLs.
-    seen = set()
-    for element in driver.find_elements(By.CSS_SELECTOR, "a"):
-        href = element.get_attribute("href")
-        if href and "/reel/" in href:
-            seen.add(href.split("/?s=")[0])
-    driver.quit()
+        # A second Enter (or the GUI's "Scanning Complete" button, which writes a
+        # newline down the same pipe) ends scrolling early instead of waiting for
+        # the automatic bottom-of-page detection below. Reading stdin in a thread
+        # works the same on Windows and Unix, unlike select().
+        stop_scanning = threading.Event()
+
+        def _wait_for_stop_signal():
+            try:
+                sys.stdin.readline()
+            except Exception:
+                pass
+            stop_scanning.set()
+
+        threading.Thread(target=_wait_for_stop_signal, daemon=True).start()
+
+        # Scroll to the bottom repeatedly to lazy-load every reel, unless the user
+        # signals they're done sooner.
+        scroll_steps = 100
+        scroll_interval = 4
+        prev_scroll_position = -1
+        for _ in range(scroll_steps):
+            if stop_scanning.is_set():
+                print("Stopping scan now - downloading what's been found so far.")
+                break
+            driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+            sleep(scroll_interval)
+            curr_scroll_position = driver.execute_script("return window.pageYOffset;")
+            if curr_scroll_position == prev_scroll_position:
+                print("Reached the bottom of the page.")
+                break
+            prev_scroll_position = curr_scroll_position
+
+        # Collect unique reel URLs.
+        seen = set()
+        for element in driver.find_elements(By.CSS_SELECTOR, "a"):
+            href = element.get_attribute("href")
+            if href and "/reel/" in href:
+                seen.add(href.split("/?s=")[0])
+    finally:
+        # Always close Chrome, even on a crash or Ctrl-C - otherwise it's left
+        # running and locks the profile, so the next attempt fails outright
+        # with "Aborting now to avoid profile corruption".
+        driver.quit()
 
     if not seen:
         print("No reels found on that page. Check that the URL opens the Reels")
@@ -307,6 +326,8 @@ def main():
         print(f"Using URL: {url}")
 
     csv_path = scrape_reel_urls(channel, url)
+    if csv_path is None:
+        return 1
     return download_from_csv(channel, csv_path, dated=dated)
 
 

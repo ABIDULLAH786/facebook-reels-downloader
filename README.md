@@ -121,6 +121,12 @@ Reel URLs are saved to `output/<channel_name>.csv` and the videos to
   Python wasn't installed with Tk support. Install it with your package
   manager, e.g. `sudo apt install python3-tk` on Debian/Ubuntu, then run
   `run_gui.sh` again.
+- **"Couldn't start Chrome" / `session not created: Chrome instance exited`**
+  — an earlier Chrome window for this tool is still open (or didn't close
+  properly after a crash or force-quit) and is holding the profile locked.
+  Close any Chrome window whose toolbar says *"Chrome is being controlled by
+  automated test software"*, wait a few seconds, then try again. In the GUI,
+  use **Copy Log** to grab the full error if you need to share it.
 
 ## For your Attention
 If you are downloading copyrighted content you should respect author's rights and use the content either for personal purposes or for non-commercial needs with proper mention and authorisation from the author.
